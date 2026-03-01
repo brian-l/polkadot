@@ -1,2 +1,5 @@
-src/polkadot.egg-info/
+*.egg-info/
 *.pyc
+__pycache__/
+.venv/
+dist/

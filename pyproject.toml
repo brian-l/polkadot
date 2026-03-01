@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "polkadot"
+version = "2.0.0"
+description = "Python dotfiles manager"
+requires-python = ">=3.13"
+license = "MIT"
+authors = [{ name = "Brian Lee", email = "brian-l@users.noreply.github.com" }]
+dependencies = ["jinja2", "GitPython", "requests"]
+
+[project.urls]
+Homepage = "https://github.com/brian-l/polkadot"
+
+[project.scripts]
+polkadot = "polkadot.dance:main"
+
+[dependency-groups]
+dev = ["pyright", "ruff"]
+
+[tool.pyright]
+pythonVersion = "3.13"
+typeCheckingMode = "strict"
+
+[tool.ruff]
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+ignore = ["E501"]

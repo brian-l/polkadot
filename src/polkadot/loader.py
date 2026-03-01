@@ -1,70 +1,72 @@
 import os
-
-from importlib.util import spec_from_loader, module_from_spec
+from collections.abc import Generator
 from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+from typing import Any
 
 from jinja2 import Environment, FileSystemLoader
 
 from polkadot.logging import logger
 
-
-REQUIRED_ATTRIBUTES = {
-    'DOTFILES',
+REQUIRED_ATTRIBUTES: set[str] = {
+    "DOTFILES",
 }
 
 
-def load_config(path, dry_run, extras):
+def load_config(path: str, dry_run: bool, extras: dict[str, str]) -> Generator[Any]:
     """
     load a source file into a dictionary keeping only names that are uppercase and don't start with _
 
     provides some default/initial options and handles missing options.
 
-    :param str path: path to the configuration file
-    :param bool dry_run: if True don't make changes
-    :param dict extras: optional extra arguments and options
+    :param path: path to the configuration file
+    :param dry_run: if True don't make changes
+    :param extras: optional extra arguments and options
     """
-    src = SourceFileLoader('polkadot.config', path)
-    spec = spec_from_loader('polkadot.config', src)
+    src = SourceFileLoader("polkadot.config", path)
+    spec = spec_from_loader("polkadot.config", src)
+    assert spec is not None
     mod = module_from_spec(spec)
 
     try:
+        assert spec.loader is not None
         spec.loader.exec_module(mod)
     except FileNotFoundError:
-        logger.error("Couldn't open configuration file: %s" % (path,))
+        logger.error(f"Couldn't open configuration file: {path}")
         return
 
-    config = {
-        'DOTFILES_DRY_RUN': dry_run,
-        'DOTFILES_HOME_DIRECTORY': os.getenv('HOME'),
-        'DOTFILES_OUTPUT_DIRECTORY': os.getenv('DOTFILES_OUTPUT_DIRECTORY', os.getenv('HOME')),
-        'DOTFILES_WORKING_DIRECTORY': os.path.dirname(os.path.abspath(path)),
-        'DOTFILES_JINJA_ENV': Environment(
-            loader = FileSystemLoader('./'),
-        )
+    config: dict[str, Any] = {
+        "DOTFILES_DRY_RUN": dry_run,
+        "DOTFILES_HOME_DIRECTORY": os.getenv("HOME"),
+        "DOTFILES_OUTPUT_DIRECTORY": os.getenv(
+            "DOTFILES_OUTPUT_DIRECTORY", os.getenv("HOME")
+        ),
+        "DOTFILES_WORKING_DIRECTORY": os.path.dirname(os.path.abspath(path)),
+        "DOTFILES_JINJA_ENV": Environment(
+            loader=FileSystemLoader("./"),
+        ),
     }
     for attr in dir(mod):
-        if not attr.startswith('_') and attr == attr.upper():
+        if not attr.startswith("_") and attr == attr.upper():
             config[attr] = getattr(mod, attr)
 
-    missing  = REQUIRED_ATTRIBUTES.difference(config.keys())
+    missing = REQUIRED_ATTRIBUTES.difference(config.keys())
     if missing:
         for attr in sorted(missing):
-            logger.error("Expected config file to define %s." % attr)
+            logger.error(f"Expected config file to define {attr}.")
         return
     else:
         yield from execute_config({**config, **extras})
 
-def execute_config(config):
+
+def execute_config(config: dict[str, Any]) -> Generator[Any]:
     """
     run through each generator and evaluate the file changes
 
-    :param dict config: dictionary form of the configuration file combined with extra arguments and options
+    :param config: dictionary form of the configuration file combined with extra arguments and options
     """
-    for dotfile in config['DOTFILES']:
+    for dotfile in config["DOTFILES"]:
         files = iter(dotfile)
         next(files)
         files.send(config)
         yield from files
-
-
-
